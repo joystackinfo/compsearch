@@ -3,6 +3,12 @@ import { Link, useParams } from "react-router-dom";
 import { typeColors, daysLeft } from "../lib";
 import type { Competition } from "../lib";
 
+const levels: Record<string, string> = {
+  secondary: "Secondary school",
+  university: "University",
+  all: "All students",
+};
+
 export default function Detail() {
   const { id } = useParams();
   const [c, setC] = useState<Competition | null>(null);
@@ -48,6 +54,12 @@ export default function Detail() {
       <div className="box">
         <div className="lrow"><span>Deadline</span><span>{c.deadline ?? "Not set"}</span></div>
         <div className="lrow"><span>Ages</span><span>{ages}</span></div>
+        {c.level && (
+          <div className="lrow"><span>Level</span><span>{levels[c.level] ?? c.level}</span></div>
+        )}
+        {c.notes && c.notes.length > 0 && (
+          <div className="lrow"><span>Other rules</span><span>{c.notes.join(", ")}</span></div>
+        )}
         <div className="lrow"><span>Cost</span><span>{c.cost ?? "To check"}</span></div>
         <div className="lrow"><span>Prize</span><span>{c.prize ?? "Not listed"}</span></div>
         <div className="lrow"><span>Last checked</span><span>{c.lastChecked}</span></div>

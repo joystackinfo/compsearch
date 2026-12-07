@@ -18,6 +18,7 @@ export interface ICompetition {
   countries?: string[];
   team?: { min: number; max: number; adultAdvisor?: boolean };
   notes?: string[];
+    level?: "secondary" | "university" | "all";
   cost?: string;
   prize?: string;
   checked?: { dates: boolean; eligibility: boolean; theme: boolean; cost: boolean };
@@ -46,6 +47,7 @@ const competitionSchema = new Schema<ICompetition>({
   countries: { type: [String], default: [] },
   team: { min: Number, max: Number, adultAdvisor: Boolean },
   notes: { type: [String], default: [] },
+    level: { type: String, enum: ["secondary", "university", "all"], default: "secondary" },
   cost: String,
   prize: String,
   checked: {

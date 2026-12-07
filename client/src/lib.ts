@@ -34,7 +34,10 @@ export type Competition = {
   minGrade?: number;
   maxGrade?: number;
   checked?: { dates: boolean; eligibility: boolean; theme: boolean; cost: boolean };
+    level?: string;
+  notes?: string[];
 };
+
 export const getToken = () => localStorage.getItem("token") ?? "";
 export const setToken = (t: string) => localStorage.setItem("token", t);
 export const clearToken = () => localStorage.removeItem("token");

@@ -7,13 +7,15 @@ const empty = {
   name: "", organizer: "", type: "essay", officialUrl: "",
   deadline: "", deadlineTime: "", deadlineTimezone: "UTC", resultDate: "",
   minAge: "", maxAge: "", ageCountedOn: "", minGrade: "", maxGrade: "",
-  cost: "", prize: "Not listed",
+  cost: "", prize: "Not listed", level: "secondary", notes: "",
 };
 type Fields = typeof empty;
 const numeric = ["minAge", "maxAge", "minGrade", "maxGrade"];
 const required = ["name", "organizer", "officialUrl"];
 const noChecks = { theme: false, dates: false, eligibility: false, cost: false };
 type CheckKey = keyof typeof noChecks;
+
+const PROMPT = `Read the competition announcement I paste below. Reply with JSON only, no other words, using exactly these keys: name, organizer, type (one of: ${Object.keys(typeColors).join(", ")}), officialUrl, deadline (YYYY-MM-DD), deadlineTime (HH:MM, 24 hour), deadlineTimezone (UTC, WAT, ET or PT), resultDate (YYYY-MM-DD), minAge, maxAge (numbers), ageCountedOn (YYYY-MM-DD), minGrade, maxGrade (US grade numbers, SS1 is 10), level (secondary, university or all), notes (other rules as one text with line breaks, like Southern Nigeria only), cost, prize. Write "Not known" for anything the announcement does not say. Do not guess.\n\nAnnouncement:\n`;
 
 function toFields(c: Competition): Fields {
   return {
@@ -24,6 +26,7 @@ function toFields(c: Competition): Fields {
     ageCountedOn: c.ageCountedOn ?? "",
     minGrade: c.minGrade?.toString() ?? "", maxGrade: c.maxGrade?.toString() ?? "",
     cost: c.cost ?? "", prize: c.prize ?? "Not listed",
+    level: c.level ?? "secondary", notes: (c.notes ?? []).join("\n"),
   };
 }
 
@@ -34,12 +37,49 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
   const [checked, setChecked] = useState(noChecks);
   const [msg, setMsg] = useState("");
   const [bad, setBad] = useState(false);
+  const [pasted, setPasted] = useState("");
   const allTicked = Object.values(checked).every(Boolean);
 
   useEffect(() => {
     setF(editing ? toFields(editing) : empty);
     setChecked(noChecks);
   }, [editing]);
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(PROMPT);
+      setBad(false);
+      setMsg("Prompt copied. Paste it into Claude or ChatGPT with the announcement.");
+    } catch {
+      setBad(true);
+      setMsg("Copy was blocked by the browser.");
+    }
+  }
+
+  function fill() {
+    setBad(false);
+    try {
+      const clean = pasted.replace(/```json|```/g, "").trim();
+      const data: unknown = JSON.parse(clean);
+      if (typeof data !== "object" || data === null) throw new Error("bad");
+      const next = { ...f };
+      for (const key of Object.keys(empty) as (keyof Fields)[]) {
+        const v = (data as Record<string, unknown>)[key];
+        if ((typeof v === "string" || typeof v === "number") && String(v) !== "Not known") {
+          next[key] = String(v);
+        }
+      }
+      next.type = next.type.toLowerCase();
+      if (!(next.type in typeColors)) next.type = "essay";
+      next.level = next.level.toLowerCase();
+      if (!["secondary", "university", "all"].includes(next.level)) next.level = "secondary";
+      setF(next);
+      setMsg("Form filled. Now check every field on the official page before ticking.");
+    } catch {
+      setBad(true);
+      setMsg("That was not valid JSON. Ask the AI to reply with JSON only.");
+    }
+  }
 
   function inp(name: keyof Fields, label: string, type = "text") {
     return (
@@ -65,6 +105,11 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
     setBad(false);
     const payload: Record<string, unknown> = { checked };
     for (const key of Object.keys(f) as (keyof Fields)[]) {
+      if (key === "notes") {
+        const lines = f.notes.split("\n").map((s) => s.trim()).filter(Boolean);
+        if (lines.length > 0 || editing) payload.notes = lines;
+        continue;
+      }
       const v = f[key].trim();
       if (key === "deadlineTimezone" && !f.deadlineTime) {
         if (editing) payload[key] = null;
@@ -92,6 +137,7 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
         return;
       }
       setMsg(`Saved: ${data.name}`);
+      setPasted("");
       onSaved();
     } catch {
       setBad(true);
@@ -103,6 +149,16 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
     <form className="box form wideform" onSubmit={submit}>
       <h2>{editing ? `Edit: ${editing.name}` : "Add a competition"}</h2>
       {msg && <p className={bad ? "warn" : "msg"}>{msg}</p>}
+
+      {!editing && (
+        <fieldset>
+          <legend>Paste helper</legend>
+          <p className="muted">1. Copy the prompt. 2. Paste it into Claude or ChatGPT with the announcement. 3. Paste the answer here.</p>
+          <button type="button" className="b" onClick={copyPrompt}>Copy prompt</button>
+          <textarea className="paste" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste the AI answer here" />
+          <button type="button" className="b" onClick={fill}>Fill the form</button>
+        </fieldset>
+      )}
 
       <fieldset>
         <legend>Basics</legend>
@@ -142,10 +198,19 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
           {inp("minAge", "Youngest age", "number")}
           {inp("maxAge", "Oldest age", "number")}
           {inp("ageCountedOn", "Age counted on (date)", "date")}
-          <span />
+          <div>
+            <label htmlFor="level">Level</label>
+            <select id="level" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>
+              <option value="secondary">Secondary school</option>
+              <option value="university">University</option>
+              <option value="all">All students</option>
+            </select>
+          </div>
           {inp("minGrade", "Lowest grade (SS1 = 10)", "number")}
           {inp("maxGrade", "Highest grade (SS3 = 12)", "number")}
         </div>
+        <label htmlFor="notes">Other rules (one per line)</label>
+        <textarea id="notes" className="paste" rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Southern Nigeria only" />
         {tick("eligibility")}
       </fieldset>
 
