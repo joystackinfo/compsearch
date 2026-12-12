@@ -15,29 +15,66 @@ export function daysLeft(deadline: string): number {
   return Math.ceil((end.getTime() - Date.now()) / 86_400_000);
 }
 
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function fmtDate(s: string): string {
+  const [y, m, d] = s.split("-").map(Number);
+  return `${d} ${MON[m - 1]} ${y}`;
+}
+
 export type Competition = {
   _id: string;
   name: string;
   organizer: string;
   type: string;
   officialUrl: string;
+  status?: string;
+  yearly?: boolean;
+  info?: string;
+  checkOn?: string;
   deadline?: string;
-  minAge?: number;
-  maxAge?: number;
-  cost?: string;
-  prize?: string;
-  lastChecked: string;
-    deadlineTime?: string;
+  deadlineTime?: string;
   deadlineTimezone?: string;
   resultDate?: string;
+  timeline?: { date: string; label: string }[];
+  minAge?: number;
+  maxAge?: number;
   ageCountedOn?: string;
   minGrade?: number;
   maxGrade?: number;
-  checked?: { dates: boolean; eligibility: boolean; theme: boolean; cost: boolean };
-    level?: string;
+  level?: string;
   notes?: string[];
+  cost?: string;
+  prize?: string;
+  checked?: { dates: boolean; eligibility: boolean; theme: boolean; cost: boolean };
+  lastChecked: string;
 };
+
+export const isVerified = (c: Competition) =>
+  !!c.checked && Object.values(c.checked).every(Boolean);
 
 export const getToken = () => localStorage.getItem("token") ?? "";
 export const setToken = (t: string) => localStorage.setItem("token", t);
 export const clearToken = () => localStorage.removeItem("token");
+export type Birth = { year: number; month: number };
+
+export function ageOn(b: Birth, dateStr: string): number {
+  const [y, m] = dateStr.split("-").map(Number);
+  return y - b.year - (m < b.month ? 1 : 0);
+}
+
+export function ageStatus(c: Competition, b: Birth | null): "fits" | "no" | "" {
+  if (!b || (c.minAge == null && c.maxAge == null)) return "";
+  const on = c.ageCountedOn ?? c.deadline;
+  if (!on) return "";
+  const a = ageOn(b, on);
+  if ((c.minAge != null && a < c.minAge) || (c.maxAge != null && a > c.maxAge)) return "no";
+  return "fits";
+}
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export const CLASSES: [string, number][] = [
+  ["JSS1", 7], ["JSS2", 8], ["JSS3", 9], ["SS1", 10], ["SS2", 11], ["SS3", 12],
+];
+
+export const STATES = "Abia,Adamawa,Akwa Ibom,Anambra,Bauchi,Bayelsa,Benue,Borno,Cross River,Delta,Ebonyi,Edo,Ekiti,Enugu,FCT,Gombe,Imo,Jigawa,Kaduna,Kano,Katsina,Kebbi,Kogi,Kwara,Lagos,Nasarawa,Niger,Ogun,Ondo,Osun,Oyo,Plateau,Rivers,Sokoto,Taraba,Yobe,Zamfara".split(",");

@@ -5,11 +5,13 @@ import type { Competition } from "../lib";
 
 const empty = {
   name: "", organizer: "", type: "essay", officialUrl: "",
+  status: "active", info: "", checkOn: "",
   deadline: "", deadlineTime: "", deadlineTimezone: "UTC", resultDate: "",
   minAge: "", maxAge: "", ageCountedOn: "", minGrade: "", maxGrade: "",
   cost: "", prize: "Not listed", level: "secondary", notes: "",
 };
 type Fields = typeof empty;
+type TL = { date: string; label: string };
 const numeric = ["minAge", "maxAge", "minGrade", "maxGrade"];
 const required = ["name", "organizer", "officialUrl"];
 const noChecks = { theme: false, dates: false, eligibility: false, cost: false };
@@ -20,6 +22,7 @@ const PROMPT = `Read the competition announcement I paste below. Reply with JSON
 function toFields(c: Competition): Fields {
   return {
     name: c.name, organizer: c.organizer, type: c.type, officialUrl: c.officialUrl,
+    status: c.status ?? "active", info: c.info ?? "", checkOn: c.checkOn ?? "",
     deadline: c.deadline ?? "", deadlineTime: c.deadlineTime ?? "",
     deadlineTimezone: c.deadlineTimezone ?? "UTC", resultDate: c.resultDate ?? "",
     minAge: c.minAge?.toString() ?? "", maxAge: c.maxAge?.toString() ?? "",
@@ -34,16 +37,28 @@ type Props = { editing: Competition | null; onSaved: () => void; onCancel: () =>
 
 export default function AddForm({ editing, onSaved, onCancel }: Props) {
   const [f, setF] = useState<Fields>(empty);
+  const [tl, setTl] = useState<TL[]>([]);
   const [checked, setChecked] = useState(noChecks);
   const [msg, setMsg] = useState("");
   const [bad, setBad] = useState(false);
   const [pasted, setPasted] = useState("");
-  const allTicked = Object.values(checked).every(Boolean);
+  const [demo, setDemo] = useState(false);
+  const nextYear = f.status === "next-year";
+  const allTicked = nextYear ? checked.dates : Object.values(checked).every(Boolean);
+  const canSave = demo || allTicked;
 
   useEffect(() => {
     setF(editing ? toFields(editing) : empty);
+    setTl(editing?.timeline ?? []);
     setChecked(noChecks);
   }, [editing]);
+
+  useEffect(() => {
+    fetch("/api/config")
+      .then((res) => res.json())
+      .then((d: { demo?: boolean }) => setDemo(!!d.demo))
+      .catch(() => setDemo(false));
+  }, []);
 
   async function copyPrompt() {
     try {
@@ -99,6 +114,10 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
     );
   }
 
+  function setRow(i: number, part: Partial<TL>) {
+    setTl(tl.map((t, j) => (j === i ? { ...t, ...part } : t)));
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setMsg("");
@@ -121,6 +140,10 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
       }
       payload[key] = numeric.includes(key) ? Number(v) : v;
     }
+    payload.yearly = nextYear;
+    payload.timeline = tl
+      .filter((t) => t.date && t.label.trim())
+      .map((t) => ({ date: t.date, label: t.label.trim() }));
     try {
       const res = await fetch(
         editing ? `/api/admin/competitions/${editing._id}` : "/api/admin/competitions",
@@ -150,7 +173,7 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
       <h2>{editing ? `Edit: ${editing.name}` : "Add a competition"}</h2>
       {msg && <p className={bad ? "warn" : "msg"}>{msg}</p>}
 
-      {!editing && (
+      {!editing && !nextYear && (
         <fieldset>
           <legend>Paste helper</legend>
           <p className="muted">1. Copy the prompt. 2. Paste it into Claude or ChatGPT with the announcement. 3. Paste the answer here.</p>
@@ -159,6 +182,14 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
           <button type="button" className="b" onClick={fill}>Fill the form</button>
         </fieldset>
       )}
+
+      <fieldset>
+        <legend>Kind</legend>
+        <select id="status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+          <option value="active">Open competition</option>
+          <option value="next-year">Next year (yearly, not open now)</option>
+        </select>
+      </fieldset>
 
       <fieldset>
         <legend>Basics</legend>
@@ -173,63 +204,87 @@ export default function AddForm({ editing, onSaved, onCancel }: Props) {
           </div>
           {inp("officialUrl", "Official page link")}
         </div>
-        {tick("theme")}
+        {!nextYear && tick("theme")}
       </fieldset>
 
-      <fieldset>
-        <legend>Dates</legend>
-        <div className="fgrid">
-          {inp("deadline", "Last day to apply", "date")}
-          {inp("deadlineTime", "Deadline time (optional)", "time")}
-          <div>
-            <label htmlFor="tz">Timezone</label>
-            <select id="tz" value={f.deadlineTimezone} onChange={(e) => setF({ ...f, deadlineTimezone: e.target.value })}>
-              {["UTC", "WAT", "ET", "PT"].map((z) => <option key={z}>{z}</option>)}
-            </select>
-          </div>
-          {inp("resultDate", "Result date (optional)", "date")}
-        </div>
-        {tick("dates")}
-      </fieldset>
+      {nextYear ? (
+        <fieldset>
+          <legend>Next year</legend>
+          <label htmlFor="info">What we know</label>
+          <textarea id="info" className="paste" rows={3} value={f.info} onChange={(e) => setF({ ...f, info: e.target.value })} placeholder="Held every year. The 2026 deadline was 23 Oct." />
+          <div className="fgrid">{inp("checkOn", "Check again on", "date")}</div>
+          {tick("dates")}
+        </fieldset>
+      ) : (
+        <>
+          <fieldset>
+            <legend>Dates</legend>
+            <div className="fgrid">
+              {inp("deadline", "Last day to apply", "date")}
+              {inp("deadlineTime", "Deadline time (optional)", "time")}
+              <div>
+                <label htmlFor="tz">Timezone</label>
+                <select id="tz" value={f.deadlineTimezone} onChange={(e) => setF({ ...f, deadlineTimezone: e.target.value })}>
+                  {["UTC", "WAT", "ET", "PT"].map((z) => <option key={z}>{z}</option>)}
+                </select>
+              </div>
+              {inp("resultDate", "Result date (optional)", "date")}
+            </div>
+            <label>Timeline (optional)</label>
+            {tl.map((t, i) => (
+              <div className="tlrow" key={i}>
+                <input type="date" value={t.date} onChange={(e) => setRow(i, { date: e.target.value })} />
+                <input value={t.label} placeholder="Top 40 announced" onChange={(e) => setRow(i, { label: e.target.value })} />
+                <button type="button" className="b" onClick={() => setTl(tl.filter((_, j) => j !== i))}>Remove</button>
+              </div>
+            ))}
+            <button type="button" className="b" onClick={() => setTl([...tl, { date: "", label: "" }])}>Add a date</button>
+            {tick("dates")}
+          </fieldset>
 
-      <fieldset>
-        <legend>Who can enter</legend>
-        <div className="fgrid">
-          {inp("minAge", "Youngest age", "number")}
-          {inp("maxAge", "Oldest age", "number")}
-          {inp("ageCountedOn", "Age counted on (date)", "date")}
-          <div>
-            <label htmlFor="level">Level</label>
-            <select id="level" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>
-              <option value="secondary">Secondary school</option>
-              <option value="university">University</option>
-              <option value="all">All students</option>
-            </select>
-          </div>
-          {inp("minGrade", "Lowest grade (SS1 = 10)", "number")}
-          {inp("maxGrade", "Highest grade (SS3 = 12)", "number")}
-        </div>
-        <label htmlFor="notes">Other rules (one per line)</label>
-        <textarea id="notes" className="paste" rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Southern Nigeria only" />
-        {tick("eligibility")}
-      </fieldset>
+          <fieldset>
+            <legend>Who can enter</legend>
+            <div className="fgrid">
+              {inp("minAge", "Youngest age", "number")}
+              {inp("maxAge", "Oldest age", "number")}
+              {inp("ageCountedOn", "Age counted on (date)", "date")}
+              <div>
+                <label htmlFor="level">Level</label>
+                <select id="level" value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}>
+                  <option value="secondary">Secondary school</option>
+                  <option value="university">University</option>
+                  <option value="all">All students</option>
+                </select>
+              </div>
+              {inp("minGrade", "Lowest grade (SS1 = 10)", "number")}
+              {inp("maxGrade", "Highest grade (SS3 = 12)", "number")}
+            </div>
+            <label htmlFor="notes">Other rules (one per line)</label>
+            <textarea id="notes" className="paste" rows={3} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Southern Nigeria only" />
+            {tick("eligibility")}
+          </fieldset>
 
-      <fieldset>
-        <legend>Cost and prize</legend>
-        <div className="fgrid">
-          {inp("cost", "Cost")}
-          {inp("prize", "Prize (may say Not listed)")}
-        </div>
-        {tick("cost")}
-      </fieldset>
+          <fieldset>
+            <legend>Cost and prize</legend>
+            <div className="fgrid">
+              {inp("cost", "Cost")}
+              {inp("prize", "Prize (may say Not listed)")}
+            </div>
+            {tick("cost")}
+          </fieldset>
+        </>
+      )}
 
+      {demo && !allTicked && (
+        <p className="warn">Demo mode: this will save as "To check" because not every box is ticked.</p>
+      )}
       <div className="btns">
-        <button className="btn" type="submit" disabled={!allTicked}>
+        <button className="btn" type="submit" disabled={!canSave}>
           {editing ? "Save changes" : "Save competition"}
         </button>
         {editing && <button type="button" className="b" onClick={onCancel}>Cancel edit</button>}
       </div>
-      {!allTicked && <p className="muted">Tick all four boxes to save.</p>}
+      {!canSave && <p className="muted">Tick all the boxes to save.</p>}
     </form>
   );
 }

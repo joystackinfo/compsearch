@@ -5,6 +5,10 @@ export interface ICompetition {
   organizer: string;
   type: "essay" | "writing" | "fiction" | "math" | "coding" | "business" | "science" | "art" | "mixed";
   officialUrl: string;
+  status?: "active" | "next-year";
+  yearly?: boolean;
+  info?: string;
+  checkOn?: string;
   deadline?: string;
   deadlineTime?: string;
   deadlineTimezone?: string;
@@ -12,13 +16,13 @@ export interface ICompetition {
   timeline?: { date: string; label: string }[];
   minAge?: number;
   maxAge?: number;
-    ageCountedOn?: string;
+  ageCountedOn?: string;
   minGrade?: number;
   maxGrade?: number;
   countries?: string[];
   team?: { min: number; max: number; adultAdvisor?: boolean };
   notes?: string[];
-    level?: "secondary" | "university" | "all";
+  level?: "secondary" | "university" | "all";
   cost?: string;
   prize?: string;
   checked?: { dates: boolean; eligibility: boolean; theme: boolean; cost: boolean };
@@ -34,6 +38,10 @@ const competitionSchema = new Schema<ICompetition>({
     required: true,
   },
   officialUrl: { type: String, required: true },
+  status: { type: String, enum: ["active", "next-year"], default: "active" },
+  yearly: Boolean,
+  info: String,
+  checkOn: String,
   deadline: String,
   deadlineTime: String,
   deadlineTimezone: String,
@@ -42,12 +50,12 @@ const competitionSchema = new Schema<ICompetition>({
   minAge: Number,
   maxAge: Number,
   ageCountedOn: String,
-  minGrade: Number, // Added minGrade field
+  minGrade: Number,
   maxGrade: Number,
   countries: { type: [String], default: [] },
   team: { min: Number, max: Number, adultAdvisor: Boolean },
   notes: { type: [String], default: [] },
-    level: { type: String, enum: ["secondary", "university", "all"], default: "secondary" },
+  level: { type: String, enum: ["secondary", "university", "all"], default: "secondary" },
   cost: String,
   prize: String,
   checked: {

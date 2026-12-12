@@ -1,54 +1,34 @@
-import { useEffect, useState } from "react";
-import { getToken } from "../lib";
 import type { Competition } from "../lib";
+import { isVerified } from "../lib";
 
-type Props = { refresh: number; onEdit: (c: Competition) => void };
+type Props = {
+  list: Competition[];
+  msg: string;
+  onEdit: (c: Competition) => void;
+  onDelete: (c: Competition) => void;
+};
 
-const verified = (c: Competition) => !!c.checked && Object.values(c.checked).every(Boolean);
-
-export default function AdminList({ refresh, onEdit }: Props) {
-  const [list, setList] = useState<Competition[]>([]);
-  const [msg, setMsg] = useState("");
-  const [n, setN] = useState(0);
-
-  useEffect(() => {fetch("/api/admin/competitions", 
-    { headers: { Authorization: `Bearer ${getToken()}` } })
-      .then((res) => {
-        if (!res.ok) throw new Error("bad");
-        return res.json();
-      })
-      .then((data: Competition[]) => setList(data))
-      .catch(() => setMsg("Could not load the list"));
-  }, [refresh, n]);
-
-  async function remove(c: Competition) {
-    if (!window.confirm(`Delete ${c.name}?`)) return;
-    const res = await fetch(`/api/admin/competitions/${c._id}`, {
-      method: "DELETE",
-      headers: { Authorization: `Bearer ${getToken()}` },
-    });
-    if (res.ok) {
-      setMsg(`Deleted: ${c.name}`);
-      setN(n + 1);
-    } else {
-      setMsg("Could not delete");
-    }
-  }
-
+export default function AdminList({ list, msg, onEdit, onDelete }: Props) {
   return (
     <div className="box wideform">
       <h2>All competitions ({list.length})</h2>
       {msg && <p className="muted">{msg}</p>}
       {list.map((c) => (
-        <div className="info">
-          <span>
+        <div className="arow" key={c._id}>
+          <span className="info">
             {c.name}
-            <small className="muted"> | {c.deadline ?? "no deadline"} </small>
-            {!verified(c) && <span className="chip amber">To check</span>}
+            <small className="muted">
+              {c.status === "next-year" ? `Check again ${c.checkOn ?? "(no date)"}` : c.deadline ?? "no deadline"}
+            </small>
+            {c.status === "next-year" ? (
+              <span className="chip">Next year</span>
+            ) : !isVerified(c) ? (
+              <span className="chip amber">To check</span>
+            ) : null}
           </span>
           <span className="btns">
             <button className="b" onClick={() => onEdit(c)}>Edit</button>
-            <button className="b" onClick={() => remove(c)}>Delete</button>
+            <button className="b" onClick={() => onDelete(c)}>Delete</button>
           </span>
         </div>
       ))}
