@@ -78,3 +78,36 @@ export const CLASSES: [string, number][] = [
 ];
 
 export const STATES = "Abia,Adamawa,Akwa Ibom,Anambra,Bauchi,Bayelsa,Benue,Borno,Cross River,Delta,Ebonyi,Edo,Ekiti,Enugu,FCT,Gombe,Imo,Jigawa,Kaduna,Kano,Katsina,Kebbi,Kogi,Kwara,Lagos,Nasarawa,Niger,Ogun,Ondo,Osun,Oyo,Plateau,Rivers,Sokoto,Taraba,Yobe,Zamfara".split(",");
+
+export function getViewed(): string[] {
+  try {
+    const raw = localStorage.getItem("viewed");
+    const a: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(a) ? a.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addViewed(id: string): void {
+  try {
+    const next = [id, ...getViewed().filter((x) => x !== id)].slice(0, 30);
+    localStorage.setItem("viewed", JSON.stringify(next));
+  } catch {
+    /* private mode: skip */
+  }
+}
+
+export function clearViewed(): void {
+  try {
+    localStorage.removeItem("viewed");
+  } catch {
+    /* private mode: skip */
+  }
+}
+export function classFits(c: Competition, grade: number): boolean {
+  if (c.level === "university") return false;
+  if (c.minGrade != null && grade < c.minGrade) return false;
+  if (c.maxGrade != null && grade > c.maxGrade) return false;
+  return true;
+}

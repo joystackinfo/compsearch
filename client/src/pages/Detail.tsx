@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { typeColors, daysLeft, fmtDate } from "../lib";
+import { typeColors, daysLeft, fmtDate, addViewed } from "../lib";
 import type { Competition } from "../lib";
 import { useAuth, useNeedLogin } from "../auth";
 
@@ -36,7 +36,10 @@ export default function Detail() {
         if (!res.ok) throw new Error("not found");
         return res.json();
       })
-      .then((data: Competition) => setC(data))
+       .then((data: Competition) => {
+        setC(data);
+        addViewed(data._id);
+      })
       .catch(() => setError("We could not find that competition."));
   }, [id]);
 

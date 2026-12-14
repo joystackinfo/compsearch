@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { CLASSES, MONTHS, STATES } from "../lib";
 
@@ -44,6 +44,13 @@ export default function Login() {
       if (!res.ok) {
         setError(data.error ?? "Something went wrong");
         return;
+      }
+            if (up) {
+        try {
+          localStorage.setItem("tour", "pending");
+        } catch {
+          /* private mode: skip */
+        }
       }
       await login(data.token);
       nav(data.role === "admin" ? "/admin" : "/");
@@ -97,6 +104,9 @@ export default function Login() {
             </div>
           </div>
           <p className="muted">We only ask for what we need to show you the right competitions.</p>
+          <p className="muted">
+            By signing up you agree to our <Link to="/privacy">privacy page</Link>. If you are under 18, ask a parent, guardian or teacher first.
+          </p>
         </>
       )}
 

@@ -253,6 +253,7 @@ const LISTS = ["saved", "applied", "hidden"] as const;
 type ListName = (typeof LISTS)[number];
 const isList = (s: string): s is ListName => (LISTS as readonly string[]).includes(s);
 
+
 app.put("/api/me/:list/:id", requireUser, async (req, res) => {
   const { list, id } = req.params;
   if (
@@ -285,6 +286,26 @@ app.put("/api/me/:list/:id", requireUser, async (req, res) => {
   await u.save();
   res.json({ ok: true });
 });
+
+app.delete("/api/me", loginLimiter, requireUser, async (req, res) => {
+  const u = await User.findById(res.locals.userId);
+  if (!u) {
+    res.status(401).json({ error: "Please log in" });
+    return;
+  }
+  if (u.role === "admin") {
+    res.status(400).json({ error: "The admin account cannot be deleted here" });
+    return;
+  }
+  const password: unknown = req.body?.password;
+  if (typeof password !== "string" || !(await bcrypt.compare(password, u.passwordHash))) {
+    res.status(401).json({ error: "Wrong password" });
+    return;
+  }
+  await User.findByIdAndDelete(u.id);
+  res.json({ ok: true });
+});
+
 
 app.delete("/api/me/hidden", requireUser, async (_req, res) => {
   const u = await User.findById(res.locals.userId);

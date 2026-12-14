@@ -101,7 +101,7 @@ export default function Calendar() {
   return (
     <div>
       <h2>Calendar</h2>
-      <div className="tabs">
+      <div className="tabs" data-tour="tabs">
         <button className={tab === "cal" ? "b on" : "b"} onClick={() => setTab("cal")}>Calendar</button>
         <button className={tab === "up" ? "b on" : "b"} onClick={() => setTab("up")}>Upcoming</button>
         <button className={tab === "ny" ? "b on" : "b"} onClick={() => setTab("ny")}>Next year</button>

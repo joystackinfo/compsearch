@@ -5,6 +5,9 @@ import Calendar from "./pages/Calendar";
 import Login from "./pages/Login";
 import Admin from "./pages/Admin";
 import Saved from "./pages/Saved";
+import Profile from "./pages/Profile";
+import Privacy from "./pages/Privacy";
+import Tour from "./Tour";
 import { AuthProvider, useAuth } from "./auth";
 
 function NotFound() {
@@ -26,7 +29,8 @@ function Nav() {
       </NavLink>
       <NavLink to="/" end className="l">Home</NavLink>
       <NavLink to="/calendar" className="l">Calendar</NavLink>
-      {user && <NavLink to="/saved" className="l">Saved</NavLink>}
+      {user && <NavLink to="/saved" className="l" data-tour="nav-saved">Saved</NavLink>}
+      {user && <NavLink to="/profile" className="l" data-tour="nav-profile">Profile</NavLink>}
       {user?.role === "admin" && <NavLink to="/admin" className="l">Admin</NavLink>}
       {user ? (
         <button className="b" onClick={logout}>Log out</button>
@@ -50,9 +54,15 @@ export default function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/saved" element={<Saved />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
+        <footer className="foot">
+          <Link to="/privacy">Privacy</Link>
+        </footer>
+        <Tour />
       </BrowserRouter>
     </AuthProvider>
   );
