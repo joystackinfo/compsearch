@@ -180,7 +180,11 @@ export default function Home() {
                 )}
                 {!isVerified(c) && <span className="chip amber">To check</span>}
                 {classNo && <span className="chip amber">Not for your class</span>}
-                {c.notes && c.notes[0] && <span className="chip">{c.notes[0]}</span>}
+                {c.notes && c.notes.length > 0 && (
+  <span className="chip note" title={c.notes.join(". ")}>
+    {c.notes.length > 1 ? `${c.notes.length} extra rules` : c.notes[0]}
+  </span>
+)}
               </div>
               <div className="btns cardbtns">
                 <button data-tour={i === 0 ? "save" : undefined} className={isSaved ? "b on" : "b"}

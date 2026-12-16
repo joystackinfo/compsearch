@@ -118,3 +118,7 @@ fieldset { min-width: 0; }
 .prose ul { padding-left: 20px; }
 .foot { text-align: center; padding: 28px 0 40px; }
 .foot a { color: var(--muted); }
+.chip { text-transform: none; }
+.chip[style] { text-transform: capitalize; }
+.chip.note { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card { min-width: 0; }
